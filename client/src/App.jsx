@@ -5,7 +5,7 @@ import { StockfishEngine } from "./stockfish";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
 const GLYPHS = {
-  w: { k: "♔", q: "♕", r: "♖", b: "♗", n: "♘", p: "♙" },
+  w: { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" },
   b: { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" }
 };
 const RANKS = [
@@ -290,7 +290,21 @@ function GameScreen({ mode, username, onBack, onAddPoints, onError, error }) {
   useEffect(() => {
     if (!coachMode) return;
     const engine = new StockfishEngine({
-      onReady: () => setEngineState("ready"),
+      onReady: () => {
+        setEngineState("ready");
+        setThinking(true);
+        const position = gameRef.current.fen();
+        void engine.analyze(position, "medium").then((advice) => {
+          if (stockfishRef.current === engine && gameRef.current.fen() === position) setCoach(advice);
+        }).catch((analysisError) => {
+          if (stockfishRef.current === engine) {
+            setEngineState("error");
+            onError(analysisError.message);
+          }
+        }).finally(() => {
+          if (stockfishRef.current === engine) setThinking(false);
+        });
+      },
       onError: (engineError) => {
         setEngineState("error");
         onError(engineError.message);
@@ -407,16 +421,22 @@ function GameScreen({ mode, username, onBack, onAddPoints, onError, error }) {
           onError(analysisError.message);
         }
       }
-      const advice = await stockfishRef.current.analyze(position, level);
-      if (!advice.bestMove || gameRef.current.fen() !== position) return;
-      const move = gameRef.current.move(advice.bestMove);
+      const responseAdvice = await stockfishRef.current.analyze(position, level);
+      if (!responseAdvice.bestMove || gameRef.current.fen() !== position) return;
+      const move = gameRef.current.move(responseAdvice.bestMove);
       setFen(gameRef.current.fen());
       setLastMove({ from: move.from, to: move.to });
-      const feedback = baseline && playedMove ? evaluatePlayedMove(playedMove, baseline, advice) : null;
-      setCoach({ ...advice, feedback });
+      const feedback = baseline && playedMove ? evaluatePlayedMove(playedMove, baseline, responseAdvice) : null;
+      let nextAdvice = responseAdvice;
+      if (!gameRef.current.isGameOver()) {
+        const nextPosition = gameRef.current.fen();
+        nextAdvice = await stockfishRef.current.analyze(nextPosition, level);
+        if (gameRef.current.fen() !== nextPosition) return;
+      }
+      setCoach({ ...nextAdvice, feedback });
       speakCoachMessage(speechEnabled, feedback
-        ? `${feedback.label}. ${feedback.explanation} ${advice.instruction}. למה? ${advice.explanation}`
-        : `${advice.instruction}. ${advice.explanation}`);
+        ? `${feedback.label}. ${feedback.explanation} המאמן שיחק ${move.san}. עכשיו ${nextAdvice.instruction}. למה? ${nextAdvice.explanation}`
+        : `${nextAdvice.instruction}. ${nextAdvice.explanation}`);
     } catch (coachError) {
       onError(coachError.message);
     } finally {
@@ -551,6 +571,19 @@ function GameScreen({ mode, username, onBack, onAddPoints, onError, error }) {
 
       {(!onlineMode || room) && <div className="play-layout">
         <div className="board-column">
+          {coachMode && <CoachPanel
+            coach={coach}
+            thinking={thinking}
+            engineState={engineState}
+            gameOver={game.isGameOver()}
+            speechEnabled={speechEnabled}
+            speechSupported={speechSupported}
+            onToggleSpeech={() => {
+              setSpeechEnabled((enabled) => !enabled);
+              if (speechEnabled) window.speechSynthesis?.cancel();
+            }}
+            onHint={requestHint}
+          />}
           {onlineMode && room && <PlayerStrip player={room.players?.find((player) => player.color !== myColor)} fallback="ממתין ליריב" clocks={room.clocks} />}
           {onlineMode && room && <div className="room-caption">חדר <strong>{roomCode}</strong> · {room.turn === myColor ? "התור שלך" : "תור היריב"}</div>}
           {checkmateMessage && <div className="checkmate-banner" role="alert" aria-live="assertive"><span>♚</span><strong>{checkmateMessage}</strong><span>♔</span></div>}
@@ -575,19 +608,6 @@ function GameScreen({ mode, username, onBack, onAddPoints, onError, error }) {
           {onlineMode && room && <PlayerStrip player={room.players?.find((player) => player.color === myColor)} fallback={username} clocks={room.clocks} bottom />}
         </div>
         <aside className="side-panel">
-          {coachMode && <CoachPanel
-            coach={coach}
-            thinking={thinking}
-            engineState={engineState}
-            gameOver={game.isGameOver()}
-            speechEnabled={speechEnabled}
-            speechSupported={speechSupported}
-            onToggleSpeech={() => {
-              setSpeechEnabled((enabled) => !enabled);
-              if (speechEnabled) window.speechSynthesis?.cancel();
-            }}
-            onHint={requestHint}
-          />}
           {puzzleMode && <PuzzlePanel puzzle={puzzle} status={puzzleStatus} onNext={loadPuzzle} />}
           {onlineMode && room && <OnlinePanel room={room} waiting={waiting} onResign={resign} socket={socketRef.current} />}
           <MoveList game={game} fen={fen} />
@@ -678,10 +698,12 @@ function CoachAvatar() {
 
 function CoachPanel({ coach, thinking, engineState, gameOver, speechEnabled, speechSupported, onToggleSpeech, onHint }) {
   return <section className="info-card coach-card">
-    <div className="panel-title"><CoachAvatar /><div><strong>המאמן שלך</strong><small>המהלך הבא שלך, עם הסבר</small></div><span className="online-indicator">● חי</span></div>
-    <div className="coach-voice-control">
-      <button onClick={onToggleSpeech} disabled={!speechSupported} aria-label={speechEnabled ? "השתקת המאמן" : "הפעלת קול המאמן"}>
-        {!speechSupported ? "קול לא נתמך בדפדפן הזה" : speechEnabled ? "🔊 הסברים קוליים פעילים" : "🔇 הפעלת הסברים קוליים"}
+    <div className="panel-title">
+      <CoachAvatar />
+      <div><strong>המאמן שלך</strong><small>המהלך הבא שלך, עם הסבר</small></div>
+      <span className="online-indicator">● חי</span>
+      <button className="coach-voice-toggle" onClick={onToggleSpeech} disabled={!speechSupported} aria-label={!speechSupported ? "קול לא נתמך בדפדפן הזה" : speechEnabled ? "השתקת המאמן" : "הפעלת קול המאמן"}>
+        {!speechSupported ? "◌" : speechEnabled ? "🔊" : "🔇"}
       </button>
     </div>
     {coach?.feedback && <div className="move-feedback"><strong>{coach.feedback.label}</strong><small>המהלך הטוב ביותר שלך: {coach.feedback.bestMove}</small><p>{coach.feedback.explanation}</p></div>}
@@ -693,7 +715,10 @@ function CoachPanel({ coach, thinking, engineState, gameOver, speechEnabled, spe
           : coach ? <>
             <div className="best-move"><small>מה לעשות עכשיו</small><strong>{coach.instruction ?? `שחק ${coach.bestMove?.san ?? "—"}`}</strong></div>
             <div className="coach-reason"><strong>למה?</strong><p>{coach.explanation}</p></div>
-            {coach.alternatives?.length > 0 && <div className="alternatives"><small>חלופות נוספות</small>{coach.alternatives.map((move) => <span key={move.san}>{move.san}</span>)}</div>}
+            {coach.alternatives?.length > 0 && <details className="coach-alternatives">
+              <summary>עוד {coach.alternatives.length} הצעות עם הסבר</summary>
+              {coach.alternatives.map((move) => <div className="coach-alternative" key={move.san}><strong>{move.instruction}</strong><span>{move.explanation}</span></div>)}
+            </details>}
           </>
             : <div className="empty-coach"><span>✦</span> שחק מהלך כדי לקבל ניתוח, או בקש רמז.</div>}
     </div>

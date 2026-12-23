@@ -131,7 +131,8 @@ function toAnalysis(fen, bestMoveUci, lines) {
   });
   const best = moves[0] ?? null;
   const guidance = getMoveGuidance(best);
-  return { bestMove: best, alternatives: moves.slice(1, 3), ...guidance, score: bestLine?.score ?? null };
+  const alternatives = moves.slice(1, 3).map((move) => ({ ...move, ...getMoveGuidance(move) }));
+  return { bestMove: best, alternatives, ...guidance, score: bestLine?.score ?? null };
 }
 
 function getMoveGuidance(move) {
