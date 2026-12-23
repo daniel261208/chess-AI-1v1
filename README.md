@@ -12,7 +12,7 @@ The local rating starts at 100 and increases by 10 points for each solved puzzle
 
 ## Run locally
 
-Requirements: Node.js 22+ and npm.
+Requirements: Node.js 22.12+ (or 20.19+) and npm.
 
 ```sh
 npm install
