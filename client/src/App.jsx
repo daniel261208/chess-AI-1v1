@@ -631,7 +631,6 @@ function GameScreen({ mode, username, rating, onBack, onAddPoints, onError, erro
         <div className="board-column">
           {coachMode && <EvaluationBar score={evaluation} turn={game.turn()} />}
           {coachMode && <CoachPanel
-            key={fen}
             coach={coach}
             thinking={thinking}
             engineState={engineState}
@@ -646,8 +645,6 @@ function GameScreen({ mode, username, rating, onBack, onAddPoints, onError, erro
           />}
           {onlineMode && room && <PlayerStrip player={room.players?.find((player) => player.color !== myColor)} fallback="ממתין ליריב" clocks={room.clocks} />}
           {onlineMode && room && <div className="room-caption">חדר <strong>{roomCode}</strong> · {room.turn === myColor ? "התור שלך" : "תור היריב"}</div>}
-          {checkmateMessage && <div className="checkmate-banner" role="alert" aria-live="assertive"><span>♚</span><strong>{checkmateMessage}</strong><span>♔</span></div>}
-          {checkMessage && <div className="check-warning" role="alert"><span>♔</span>{checkMessage}</div>}
           {promotionRequest && <PromotionPicker
             color={promotionRequest.color}
             onChoose={(piece) => commitMove(promotionRequest.from, promotionRequest.to, piece)}
@@ -675,6 +672,8 @@ function GameScreen({ mode, username, rating, onBack, onAddPoints, onError, erro
           >
             <span aria-hidden="true">↶</span> נסה מהלך אחר
           </button>}
+          {checkmateMessage && <div className="checkmate-banner" role="alert" aria-live="assertive"><span>♚</span><strong>{checkmateMessage}</strong><span>♔</span></div>}
+          {checkMessage && <div className="check-warning" role="alert"><span>♔</span>{checkMessage}</div>}
           {onlineMode && room && <PlayerStrip player={room.players?.find((player) => player.color === myColor)} fallback={username} clocks={room.clocks} bottom />}
         </div>
         <aside className="side-panel">
