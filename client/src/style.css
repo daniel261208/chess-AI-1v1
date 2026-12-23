@@ -84,8 +84,12 @@ h1 { margin: 16px 0 7px; color: var(--navy); font-size: clamp(32px, 5vw, 52px); 
 .inline-error button { border: 0; background: transparent; color: inherit; font-size: 18px; }
 .play-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(290px, .75fr); align-items: start; gap: 22px; max-width: 970px; margin: auto; direction: ltr; }
 .board-column, .side-panel { min-width: 0; direction: rtl; }
-.board-column { position: relative; display: flex; flex-direction: column; align-items: stretch; }
-.board-frame { --board-size: min(100%, 570px, max(280px, calc(100vh - 390px))); position: relative; align-self: center; width: var(--board-size); height: var(--board-size); min-height: var(--board-size); flex: 0 0 var(--board-size); max-width: 570px; aspect-ratio: 1; padding: 6px; border-radius: 12px; background: #253226; box-shadow: 0 12px 30px #15251b1c; }
+.board-column { --board-size: min(570px, 100%); position: relative; display: flex; flex-direction: column; align-items: stretch; }
+.board-with-evaluation { width: var(--board-size); max-width: 100%; margin-inline: auto; }
+.board-frame { position: relative; align-self: center; width: var(--board-size); height: var(--board-size); min-height: var(--board-size); flex: 0 0 var(--board-size); max-width: 570px; aspect-ratio: 1; padding: 6px; border-radius: 12px; background: #253226; box-shadow: 0 12px 30px #15251b1c; }
+.evaluation-meter { position: relative; display: flex; align-items: stretch; width: var(--board-size); max-width: 100%; height: 24px; margin: 0 auto 12px; overflow: hidden; border: 1px solid #aeb8a9; border-radius: 5px; background: #41403e; direction: ltr; }
+.evaluation-white { display: block; flex: 0 0 auto; height: 100%; background: #fffdf5; transition: width .3s ease; }
+.evaluation-score { position: absolute; top: 50%; left: 7px; z-index: 1; padding: 2px 5px; transform: translateY(-50%); border-radius: 4px; background: #fffdf5; color: #26372c; font: 600 12px Arial, sans-serif; white-space: nowrap; }
 .chessboard { position: relative; z-index: 1; display: grid; width: 100%; height: 100%; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); overflow: hidden; border-radius: 7px; direction: ltr; }
 .square { position: relative; display: grid; place-items: center; padding: 0; border: 0; touch-action: manipulation; }
 .light-square { background: #e9e3d3; }
@@ -216,6 +220,7 @@ h1 { margin: 16px 0 7px; color: var(--navy); font-size: clamp(32px, 5vw, 52px); 
 .game-result { padding: 12px; color: #2e7950; text-align: center; font-size: 12px; font-weight: 600; }
 @media (max-width: 760px) {
   main { width: min(100% - 30px, 560px); }
+  .game-screen { width: calc(100% + 30px); margin-inline: -15px; }
   .topbar { height: 65px; padding-inline: 16px; }
   .home-content { padding-top: 43px; }
   .home-heading { align-items: flex-start; }

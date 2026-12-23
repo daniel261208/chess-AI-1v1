@@ -18,7 +18,17 @@ const RANKS = [
   { min: 3000, name: "מאסטר" },
   { min: 3500, name: "רב־אמן · Grandmaster" }
 ];
+const COACH_LEVELS = [
+  { value: "easy", name: "קל · מתחיל", minRating: 100 },
+  { value: "medium", name: "בינוני", minRating: 1000 },
+  { value: "hard", name: "קשה · מומחה", minRating: 2000 }
+];
 const MAX_RATING = 3500;
+
+function getHighestCoachLevel(rating) {
+  const unlocked = COACH_LEVELS.filter((level) => rating >= level.minRating);
+  return unlocked[unlocked.length - 1]?.value ?? "easy";
+}
 
 function getChessRank(score) {
   const rating = Math.min(MAX_RATING, Math.max(100, score));
@@ -177,6 +187,7 @@ export default function App() {
           <GameScreen
             mode={mode}
             username={username}
+            rating={score}
             onBack={() => { setMode("home"); setError(""); }}
             onAddPoints={addPoints}
             onError={setError}
@@ -233,14 +244,16 @@ function ModeCard({ number, title, description, icon, color, action, onClick }) 
   );
 }
 
-function GameScreen({ mode, username, onBack, onAddPoints, onError, error }) {
+function GameScreen({ mode, username, rating, onBack, onAddPoints, onError, error }) {
   const gameRef = useRef(freshGame());
   const [fen, setFen] = useState(gameRef.current.fen());
   const [selected, setSelected] = useState(null);
   const [lastMove, setLastMove] = useState(null);
   const [coach, setCoach] = useState(null);
+  const [evaluation, setEvaluation] = useState(null);
   const [speechEnabled, setSpeechEnabled] = useState(true);
-  const [difficulty, setDifficulty] = useState("medium");
+  const [difficulty, setDifficulty] = useState(() => getHighestCoachLevel(rating));
+  const difficultyRef = useRef(difficulty);
   const [thinking, setThinking] = useState(false);
   const [engineState, setEngineState] = useState("loading");
   const [puzzle, setPuzzle] = useState(null);
@@ -294,8 +307,11 @@ function GameScreen({ mode, username, onBack, onAddPoints, onError, error }) {
         setEngineState("ready");
         setThinking(true);
         const position = gameRef.current.fen();
-        void engine.analyze(position, "medium").then((advice) => {
-          if (stockfishRef.current === engine && gameRef.current.fen() === position) setCoach(advice);
+        void engine.analyze(position, difficultyRef.current).then((advice) => {
+          if (stockfishRef.current === engine && gameRef.current.fen() === position) {
+            setCoach(advice);
+            setEvaluation(advice.score ?? null);
+          }
         }).catch((analysisError) => {
           if (stockfishRef.current === engine) {
             setEngineState("error");
@@ -342,6 +358,7 @@ function GameScreen({ mode, username, onBack, onAddPoints, onError, error }) {
       setLastMove(null);
       setSelected(null);
       setCoach(null);
+      setEvaluation(null);
       onError("");
     } catch (loadError) {
       onError(loadError.message);
@@ -402,6 +419,7 @@ function GameScreen({ mode, username, onBack, onAddPoints, onError, error }) {
       setLastMove({ from: move.from, to: move.to });
       setSelected(null);
       setCoach(null);
+      setEvaluation(null);
       if (coachMode && !game.isGameOver()) {
         void playCoachMove(game.fen(), baseline, move, level);
       }
@@ -434,6 +452,7 @@ function GameScreen({ mode, username, onBack, onAddPoints, onError, error }) {
         if (gameRef.current.fen() !== nextPosition) return;
       }
       setCoach({ ...nextAdvice, feedback });
+      setEvaluation(nextAdvice.score ?? null);
       speakCoachMessage(speechEnabled, feedback
         ? `${feedback.label}. ${feedback.explanation} המאמן שיחק ${move.san}. עכשיו ${nextAdvice.instruction}. למה? ${nextAdvice.explanation}`
         : `${nextAdvice.instruction}. ${nextAdvice.explanation}`);
@@ -449,6 +468,7 @@ function GameScreen({ mode, username, onBack, onAddPoints, onError, error }) {
     try {
       const advice = await stockfishRef.current.analyze(fen, difficulty);
       setCoach(advice);
+      setEvaluation(advice.score ?? null);
       if (advice.bestMove) {
         speakCoachMessage(speechEnabled, `${advice.instruction}. ${advice.explanation}`);
       }
@@ -553,7 +573,14 @@ function GameScreen({ mode, username, onBack, onAddPoints, onError, error }) {
       <div className="game-heading">
         <button className="back-button" onClick={onBack}><span>→</span> חזרה</button>
         <div><div className="eyebrow"><span className="eyebrow-dot" /> {title}</div><h1>{subtitle}</h1></div>
-        {coachMode && <label className="difficulty-select">רמה<select value={difficulty} onChange={(event) => setDifficulty(event.target.value)}><option value="easy">קל</option><option value="medium">בינוני</option><option value="hard">קשה</option></select></label>}
+        {coachMode && <label className="difficulty-select">רמת המאמן<select value={difficulty} onChange={(event) => {
+          difficultyRef.current = event.target.value;
+          setDifficulty(event.target.value);
+        }}>
+          {COACH_LEVELS.map((level) => <option key={level.value} value={level.value} disabled={rating < level.minRating}>
+            {level.name} {rating < level.minRating ? `· נעול עד ${level.minRating} נק׳` : ""}
+          </option>)}
+        </select></label>}
       </div>
 
       {error && <div className="inline-error" role="alert">{error}<button onClick={() => onError("")} aria-label="סגירה">×</button></div>}
@@ -571,6 +598,7 @@ function GameScreen({ mode, username, onBack, onAddPoints, onError, error }) {
 
       {(!onlineMode || room) && <div className="play-layout">
         <div className="board-column">
+          {coachMode && <EvaluationBar score={evaluation} turn={game.turn()} />}
           {coachMode && <CoachPanel
             coach={coach}
             thinking={thinking}
@@ -593,18 +621,20 @@ function GameScreen({ mode, username, onBack, onAddPoints, onError, error }) {
             onChoose={(piece) => commitMove(promotionRequest.from, promotionRequest.to, piece)}
             onCancel={() => setPromotionRequest(null)}
           />}
-          <ChessBoard
-            game={game}
-            fen={fen}
-            selected={selected}
-            legalTargets={legalTargets}
-            lastMove={lastMove}
-            checkedKingSquare={checkedKingSquare}
-            onSquareClick={chooseSquare}
-            onSquareDrop={handleSquareDrop}
-            interactionDisabled={interactionDisabled}
-            flipped={blackOrientation}
-          />
+          <div className="board-with-evaluation">
+            <ChessBoard
+              game={game}
+              fen={fen}
+              selected={selected}
+              legalTargets={legalTargets}
+              lastMove={lastMove}
+              checkedKingSquare={checkedKingSquare}
+              onSquareClick={chooseSquare}
+              onSquareDrop={handleSquareDrop}
+              interactionDisabled={interactionDisabled}
+              flipped={blackOrientation}
+            />
+          </div>
           {onlineMode && room && <PlayerStrip player={room.players?.find((player) => player.color === myColor)} fallback={username} clocks={room.clocks} bottom />}
         </div>
         <aside className="side-panel">
@@ -616,6 +646,27 @@ function GameScreen({ mode, username, onBack, onAddPoints, onError, error }) {
       </div>}
     </section>
   );
+}
+
+function EvaluationBar({ score, turn }) {
+  const whiteScore = score ? score.value * (turn === "w" ? 1 : -1) : 0;
+  const whitePercent = !score
+    ? 50
+    : score.type === "mate"
+      ? whiteScore > 0 ? 100 : whiteScore < 0 ? 0 : 50
+      : 100 / (1 + Math.exp(-whiteScore / 180));
+  const scoreLabel = !score
+    ? "—"
+    : score.type === "mate"
+      ? `${whiteScore > 0 ? "+" : "-"}M${Math.abs(score.value)}`
+      : Math.abs(whiteScore) < 5
+      ? "0.00"
+      : `${whiteScore > 0 ? "+" : ""}${(whiteScore / 100).toFixed(2)}`;
+
+  return <div className="evaluation-meter" role="meter" aria-label="יתרון ללבן" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(whitePercent)}>
+    <span className="evaluation-white" style={{ width: `${whitePercent}%` }} />
+    <strong className="evaluation-score">{scoreLabel}</strong>
+  </div>;
 }
 
 function ChessBoard({ game, selected, legalTargets, lastMove, checkedKingSquare, onSquareClick, onSquareDrop, interactionDisabled, flipped }) {
