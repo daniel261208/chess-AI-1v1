@@ -19,9 +19,11 @@ const RANKS = [
   { min: 3500, name: "רב־אמן · Grandmaster" }
 ];
 const COACH_LEVELS = [
-  { value: "easy", name: "קל · מתחיל", minRating: 100 },
-  { value: "medium", name: "בינוני", minRating: 1000 },
-  { value: "hard", name: "קשה · מומחה", minRating: 2000 }
+  { value: "easy", name: "מתלמד", minRating: 100 },
+  { value: "steady", name: "חושב קדימה", minRating: 800 },
+  { value: "medium", name: "טקטיקן", minRating: 1600 },
+  { value: "hard", name: "אסטרטג", minRating: 2400 },
+  { value: "veryHard", name: "רב־אמן", minRating: 3200 }
 ];
 const MAX_RATING = 3500;
 
@@ -463,19 +465,48 @@ function GameScreen({ mode, username, rating, onBack, onAddPoints, onError, erro
     }
   }
 
-  async function requestHint() {
+  function undoLastTurn() {
+    if (!coachMode || thinking) return;
+    const history = game.history({ verbose: true });
+    if (!history.length) return;
+
+    const movesToUndo = game.turn() === "w" ? Math.min(2, history.length) : 1;
+    for (let index = 0; index < movesToUndo; index += 1) game.undo();
+
+    const position = game.fen();
+    const previousMove = game.history({ verbose: true }).at(-1);
+    setFen(position);
+    setLastMove(previousMove ? { from: previousMove.from, to: previousMove.to } : null);
+    setSelected(null);
+    setCoach(null);
+    setEvaluation(null);
+    onError("");
+    void requestHint(position);
+  }
+
+  async function requestHint(position = gameRef.current.fen()) {
+    const engine = stockfishRef.current;
+    if (!engine) {
+      onError("מנוע Stockfish לא זמין כרגע.");
+      return;
+    }
+
     setThinking(true);
     try {
-      const advice = await stockfishRef.current.analyze(fen, difficulty);
+      const advice = await engine.analyze(position, difficulty);
+      if (stockfishRef.current !== engine || gameRef.current.fen() !== position) return;
       setCoach(advice);
       setEvaluation(advice.score ?? null);
       if (advice.bestMove) {
         speakCoachMessage(speechEnabled, `${advice.instruction}. ${advice.explanation}`);
       }
     } catch (coachError) {
-      onError(coachError.message);
+      if (stockfishRef.current === engine && gameRef.current.fen() === position) {
+        setEngineState("error");
+        onError(coachError.message);
+      }
     } finally {
-      setThinking(false);
+      if (stockfishRef.current === engine && gameRef.current.fen() === position) setThinking(false);
     }
   }
 
@@ -600,6 +631,7 @@ function GameScreen({ mode, username, rating, onBack, onAddPoints, onError, erro
         <div className="board-column">
           {coachMode && <EvaluationBar score={evaluation} turn={game.turn()} />}
           {coachMode && <CoachPanel
+            key={fen}
             coach={coach}
             thinking={thinking}
             engineState={engineState}
@@ -610,7 +642,7 @@ function GameScreen({ mode, username, rating, onBack, onAddPoints, onError, erro
               setSpeechEnabled((enabled) => !enabled);
               if (speechEnabled) window.speechSynthesis?.cancel();
             }}
-            onHint={requestHint}
+            onHint={() => requestHint()}
           />}
           {onlineMode && room && <PlayerStrip player={room.players?.find((player) => player.color !== myColor)} fallback="ממתין ליריב" clocks={room.clocks} />}
           {onlineMode && room && <div className="room-caption">חדר <strong>{roomCode}</strong> · {room.turn === myColor ? "התור שלך" : "תור היריב"}</div>}
@@ -635,6 +667,14 @@ function GameScreen({ mode, username, rating, onBack, onAddPoints, onError, erro
               flipped={blackOrientation}
             />
           </div>
+          {coachMode && <button
+            className="takeback-button"
+            onClick={undoLastTurn}
+            disabled={thinking || game.history().length === 0}
+            title="בטל את התור האחרון שלך כדי לבחור מהלך אחר"
+          >
+            <span aria-hidden="true">↶</span> נסה מהלך אחר
+          </button>}
           {onlineMode && room && <PlayerStrip player={room.players?.find((player) => player.color === myColor)} fallback={username} clocks={room.clocks} bottom />}
         </div>
         <aside className="side-panel">
@@ -705,7 +745,7 @@ function ChessBoard({ game, selected, legalTargets, lastMove, checkedKingSquare,
             }}
             aria-label={`${square}${piece ? ` ${piece.color === "w" ? "לבן" : "שחור"} ${piece.type}` : ""}`}
           >
-            {piece && <span className={`piece ${piece.color === "w" ? "white-piece" : "black-piece"}`}>{GLYPHS[piece.color][piece.type]}</span>}
+            {piece && <span className={`piece ${piece.color === "w" ? "white-piece" : "black-piece"} ${lastMove?.to === square ? "piece-arrived" : ""}`}>{GLYPHS[piece.color][piece.type]}</span>}
             {isTarget && <span className={`legal-dot ${piece ? "capture-dot" : ""}`} />}
             {columnIndex === 0 && <span className={`coordinate rank-coordinate ${piece?.color === "w" ? "coord-dark" : ""}`}>{rank + 1}</span>}
             {rowIndex === 7 && <span className={`coordinate file-coordinate ${piece?.color === "w" ? "coord-dark" : ""}`}>{"abcdefgh"[file]}</span>}

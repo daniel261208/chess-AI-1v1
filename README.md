@@ -6,9 +6,9 @@ KnightCoach is a Hebrew, right-to-left chess coaching MVP with three modes:
 - **Online:** create a private room, join by code, or enter random matchmaking. Moves are validated and synchronized by Socket.IO.
 - **Puzzles:** solve short opening challenges for 10 points each.
 
-The board validates moves with `chess.js`, supports click-to-move and drag-and-drop, and offers all four promotion choices. Check is highlighted on the king's square, checkmate displays the winner, and the coach's recommendation and explanation appear above the board. The Coach screen also displays Stockfish's evaluation bar. Stockfish analysis runs in a background worker so it does not block the interface.
+The board validates moves with `chess.js`, supports click-to-move and drag-and-drop, and offers all four promotion choices. Check is highlighted on the king's square, checkmate displays the winner, and the coach's recommendation and explanation appear above the board. Coach mode includes Stockfish's evaluation bar and a takeback control that lets the player retry their last move. Move, coaching, and legal-move animations respect reduced-motion preferences.
 
-The local rating starts at 100 and increases by 10 points for each solved puzzle, up to 3500. Rank names progress from beginner to Grandmaster; the rating and rank are stored in the browser. Coach levels unlock by rating: easy at 100, medium at 1000, and hard at 2000.
+The local rating starts at 100 and increases by 10 points for each solved puzzle, up to 3500. Rank names progress from beginner to Grandmaster; the rating and rank are stored in the browser. Five Stockfish coach levels unlock by rating: trainee at 100, forward-thinker at 800, tactician at 1600, strategist at 2400, and grandmaster at 3200. Each level adjusts Stockfish's skill setting and search depth.
 
 ## Run locally
 

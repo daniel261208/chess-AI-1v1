@@ -1,6 +1,12 @@
 import { Chess } from "chess.js";
 
-const DEPTHS = { easy: 8, medium: 12, hard: 15 };
+const COACH_STRENGTH = {
+  easy: { depth: 4, skillLevel: 0 },
+  steady: { depth: 6, skillLevel: 4 },
+  medium: { depth: 9, skillLevel: 8 },
+  hard: { depth: 12, skillLevel: 14 },
+  veryHard: { depth: 15, skillLevel: 20 }
+};
 const ENGINE_PATH = `${import.meta.env.BASE_URL}stockfish/stockfish-19-lite-single.js`;
 
 export class StockfishEngine {
@@ -24,8 +30,8 @@ export class StockfishEngine {
   }
 
   analyze(fen, difficulty) {
-    const depth = DEPTHS[difficulty];
-    if (!depth) return Promise.reject(new Error("רמת קושי לא תקינה."));
+    const strength = COACH_STRENGTH[difficulty];
+    if (!strength) return Promise.reject(new Error("רמת קושי לא תקינה."));
     try {
       new Chess(fen);
     } catch (error) {
@@ -34,13 +40,13 @@ export class StockfishEngine {
 
     const task = this.queue.then(async () => {
       await this.ready;
-      return this.runAnalysis(fen, depth);
+      return this.runAnalysis(fen, strength);
     });
     this.queue = task.catch(() => {});
     return task;
   }
 
-  runAnalysis(fen, depth) {
+  runAnalysis(fen, strength) {
     return new Promise((resolve, reject) => {
       const timeout = window.setTimeout(() => {
         this.worker.terminate();
@@ -48,9 +54,10 @@ export class StockfishEngine {
         reject(new Error("Stockfish ארך זמן רב מדי. נסה שוב."));
       }, 20000);
       this.activeAnalysis = { fen, resolve, reject, timeout, lines: new Map() };
+      this.worker.postMessage(`setoption name Skill Level value ${strength.skillLevel}`);
       this.worker.postMessage("ucinewgame");
       this.worker.postMessage(`position fen ${fen}`);
-      this.worker.postMessage(`go depth ${depth}`);
+      this.worker.postMessage(`go depth ${strength.depth}`);
     });
   }
 

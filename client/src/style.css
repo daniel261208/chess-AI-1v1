@@ -91,7 +91,7 @@ h1 { margin: 16px 0 7px; color: var(--navy); font-size: clamp(32px, 5vw, 52px); 
 .evaluation-white { display: block; flex: 0 0 auto; height: 100%; background: #fffdf5; transition: width .3s ease; }
 .evaluation-score { position: absolute; top: 50%; left: 7px; z-index: 1; padding: 2px 5px; transform: translateY(-50%); border-radius: 4px; background: #fffdf5; color: #26372c; font: 600 12px Arial, sans-serif; white-space: nowrap; }
 .chessboard { position: relative; z-index: 1; display: grid; width: 100%; height: 100%; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); overflow: hidden; border-radius: 7px; direction: ltr; }
-.square { position: relative; display: grid; place-items: center; padding: 0; border: 0; touch-action: manipulation; }
+.square { position: relative; display: grid; place-items: center; padding: 0; border: 0; touch-action: manipulation; transition: background-color .18s ease; }
 .light-square { background: #e9e3d3; }
 .dark-square { background: #789678; }
 .square.last-move.light-square { background: #d7dd8b; }
@@ -99,22 +99,30 @@ h1 { margin: 16px 0 7px; color: var(--navy); font-size: clamp(32px, 5vw, 52px); 
 .square.selected-square { background: #b4c85a; }
 .square.checked-king-square { background: #e78370; }
 .piece { z-index: 2; display: block; font-family: "DejaVu Sans", "Arial Unicode MS", "Segoe UI Symbol", sans-serif; font-size: clamp(35px, 7vw, 66px); line-height: 1; user-select: none; transition: transform .16s ease, filter .16s ease; }
+.piece-arrived { animation: piece-arrive .32s cubic-bezier(.2, .85, .3, 1.2) both; }
 .square:hover .piece { transform: translateY(-2px) scale(1.05); }
 .piece:active { cursor: grabbing; }
 .white-piece { color: #fffdf5; -webkit-text-fill-color: #fffdf5; -webkit-text-stroke: 1px #52664f; text-shadow: 0 2px 1px #26362990, 0 0 1px #253328; filter: drop-shadow(0 2px 1px #1a2a1e35); }
 .black-piece { color: #26372c; -webkit-text-fill-color: #26372c; -webkit-text-stroke: .35px #f4eedc; text-shadow: 0 1px 1px #ffffff77, 0 2px 2px #17251a66; filter: drop-shadow(0 2px 1px #1a2a1e35); }
-.legal-dot { position: absolute; z-index: 3; width: 25%; height: 25%; border-radius: 50%; background: #24352f57; }
+.legal-dot { position: absolute; z-index: 3; width: 25%; height: 25%; border-radius: 50%; background: #24352f57; animation: legal-hint-pulse .9s ease-in-out infinite alternate; }
 .capture-dot { width: 86%; height: 86%; border: 4px solid #24352f66; background: transparent; }
 .coordinate { position: absolute; z-index: 4; color: #566a52; font: 600 10px Arial, sans-serif; pointer-events: none; }
 .rank-coordinate { top: 3px; left: 4px; }
 .file-coordinate { right: 4px; bottom: 1px; }
 .coord-dark { color: #ede9dc; }
+.takeback-button { display: flex; align-items: center; justify-content: center; gap: 7px; align-self: center; min-height: 36px; margin: 12px 0 2px; padding: 7px 14px; border: 1px solid #dfe9e1; border-radius: 8px; background: #fff; color: #3e7654; font-size: 12px; font-weight: 600; transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease; }
+.takeback-button:not(:disabled):hover { transform: translateY(-2px); background: #f3faf5; box-shadow: 0 5px 13px #237b571c; }
+.takeback-button:disabled { opacity: .48; cursor: not-allowed; }
+.takeback-button span { font-size: 19px; line-height: 1; }
 .checkmate-banner { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 0 11px; padding: 13px 15px; border: 1px solid #dfc176; border-radius: 10px; background: linear-gradient(115deg, #fff8df, #f8e8b6); color: #644b12; box-shadow: 0 5px 16px #80651b1c; animation: victory-pop .42s cubic-bezier(.2, .8, .2, 1) both; }
 .checkmate-banner strong { font-size: 15px; }
 .checkmate-banner span { color: #96752b; font-size: 22px; }
 @keyframes victory-pop { from { opacity: 0; transform: translateY(-10px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
-.check-warning { display: flex; align-items: center; gap: 9px; margin: 0 0 10px; padding: 10px 13px; border: 1px solid #efc3b9; border-radius: 9px; background: #fff1ed; color: #a53d2d; font-size: 13px; font-weight: 700; }
+.check-warning { display: flex; align-items: center; gap: 9px; margin: 0 0 10px; padding: 10px 13px; border: 1px solid #efc3b9; border-radius: 9px; background: #fff1ed; color: #a53d2d; font-size: 13px; font-weight: 700; animation: check-alert .7s ease-out both; }
 .check-warning span { font-size: 18px; }
+@keyframes piece-arrive { 0% { opacity: 0; transform: translateY(-13px) scale(.76); } 68% { opacity: 1; transform: translateY(2px) scale(1.08); } 100% { transform: translateY(0) scale(1); } }
+@keyframes legal-hint-pulse { from { opacity: .52; transform: scale(.82); } to { opacity: 1; transform: scale(1.1); } }
+@keyframes check-alert { 0% { box-shadow: inset 0 0 0 0 #c93c2d00; } 45% { box-shadow: inset 0 0 20px #c93c2d70; } 100% { box-shadow: inset 0 0 0 0 #c93c2d00; } }
 .promotion-overlay { position: absolute; z-index: 5; inset: 44px 0; display: grid; place-items: center; border-radius: 12px; background: #14201999; }
 .promotion-picker { display: grid; justify-items: center; gap: 12px; padding: 18px; border-radius: 12px; background: white; box-shadow: 0 10px 35px #0f201d40; color: #26372d; }
 .promotion-picker > div { display: flex; gap: 8px; }
@@ -127,6 +135,8 @@ h1 { margin: 16px 0 7px; color: var(--navy); font-size: clamp(32px, 5vw, 52px); 
 .board-shadow { position: absolute; right: 0; bottom: -7px; left: 0; height: 10px; border-radius: 0 0 20px 20px; background: #18251b; }
 .side-panel { display: grid; gap: 13px; }
 .info-card, .moves-card { overflow: hidden; border: 1px solid #e5e9e5; border-radius: 12px; background: white; }
+.coach-card { animation: coach-card-enter .34s cubic-bezier(.2, .8, .2, 1) both; transform-origin: top right; }
+@keyframes coach-card-enter { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
 .panel-title { display: flex; align-items: center; gap: 10px; padding: 15px 16px; border-bottom: 1px solid #edf0ed; }
 .panel-title > div { display: grid; flex: 1; line-height: 1.35; }
 .panel-title strong { color: #202d3f; font-size: 13px; }
@@ -250,4 +260,7 @@ h1 { margin: 16px 0 7px; color: var(--navy); font-size: clamp(32px, 5vw, 52px); 
   .difficulty-select { gap: 4px; font-size: 10px; }
   .difficulty-select select { padding: 6px 5px; }
   .piece { font-size: 11vw; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
